@@ -70,7 +70,15 @@ class StructBlockDefinition:
 	def parse(self, parse_context: ParseContext) -> StructBlock:
 		lexer = parse_context.lexer
 		line = lexer.state.token_line
-		header_params = [StructBlockDefinition._parse_header_param(header_type, parse_context) for header_type in self.header_types]
+		header_params: list[Any] = []
+		previous = self.keyword
+		for header_type in self.header_types:
+			# Header parameters are space separated (`script Ter3 {`), so they can't run into the keyword or each other
+			if lexer.get_token(Tokens.WhitespaceToken) is None:
+				raise parse_context.error('Parse', f"Expected a space after '{previous}', got '{lexer.next_token(peek=True).raw_value}' instead")
+			start = lexer.get_rollback()
+			header_params.append(StructBlockDefinition._parse_header_param(header_type, parse_context))
+			previous = lexer.get_raw(from_state=start).strip(' \t')
 		token = lexer.next_token()
 		if not isinstance(token, Tokens.SymbolToken) or token.raw_value != '{':
 			raise parse_context.error('Parse', f"Expected a '{{' to start the {self.description}, got '{token.raw_value}' instead")
@@ -136,7 +144,8 @@ class StructBlock:
 			parameters.append(header_type.serialize(param, context))
 			if (comment := header_type.comment(param, context)) is not None:
 				comments.append(comment)
-		context.write(context.formatters.command.serialize(self.definition.keyword, parameters) + ' {')
+		# The header is always `keyword param ... {` (not the configured command format), since that's all `parse` accepts
+		context.write(' '.join((self.definition.keyword, *parameters)) + ' {')
 		if comments:
 			context.write(context.formatters.comment.serialize(comments))
 		context.write('\n')

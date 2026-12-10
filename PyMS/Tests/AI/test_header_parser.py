@@ -15,3 +15,9 @@ class Test_AIHeaderSourceCodeParser(unittest.TestCase):
 		with self.assertRaises(PyMSError) as error_context:
 			_ = parser.parse(parse_context)
 		self.assertIn("Unknown script header command 'bogus_command'", str(error_context.exception))
+
+	def test_script_id_must_be_separated_from_keyword(self) -> None:
+		parse_context = utils.parse_context('script(Ter3) {\n}\n')
+		with self.assertRaises(PyMSError) as error_context:
+			_ = AIHeaderSourceCodeParser().parse(parse_context)
+		self.assertIn("Expected a space after 'script', got '(' instead", str(error_context.exception))

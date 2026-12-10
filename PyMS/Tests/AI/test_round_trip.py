@@ -5,11 +5,13 @@ from ...FileFormats.AIBIN import AIBIN
 from ...FileFormats.AIBIN.CodeHandlers import AISE, CodeCommands
 from ...FileFormats.AIBIN.CodeHandlers.AISourceCodeHandlers import AIDefsSourceCodeHandler
 from ...Utilities.CodeHandlers.DefinitionsHandler import DefinitionsHandler
+from ...Utilities.CodeHandlers import Formatters
 from ...Utilities import IO
 
 from ..utils import resource_path
 
 import io
+import itertools
 import unittest
 from unittest import mock
 
@@ -117,6 +119,28 @@ class Test_Round_Trip(unittest.TestCase):
 		new_code = new_output.getvalue()
 
 		self.assertEqual(original_code, new_code)
+
+	def test_round_trip_every_format(self) -> None:
+		ai_bin = _load_bins('aiscript.bin', 'bwscript.bin')
+		original_data = _save_bins(ai_bin)
+		for block, command, comment, indent_bodies in itertools.product(
+				(Formatters.ColonBlockFormatter(), Formatters.HyphenBlockFormatter()),
+				(Formatters.FlatCommandFormatter(), Formatters.ParensCommandFormatter()),
+				(Formatters.HashCommentFormatter(), Formatters.SemicolonCommentFormatter()),
+				(False, True)):
+			formatters = Formatters.Formatters(block, command, comment, indent_bodies)
+			with self.subTest(block=type(block).__name__, command=type(command).__name__, comment=type(comment).__name__, indent_bodies=indent_bodies):
+				output, serialize_context = utils.serialize_context(formatters=formatters)
+				ai_bin.decompile(serialize_context)
+				code = output.getvalue()
+
+				new_ai_bin = AIBIN.AIBIN()
+				new_ai_bin.add_scripts(AIBIN.AIBIN.compile(utils.parse_context(code)))
+				self.assertEqual(_save_bins(new_ai_bin), original_data)
+
+				new_output, serialize_context = utils.serialize_context(formatters=formatters)
+				new_ai_bin.decompile(serialize_context)
+				self.assertEqual(new_output.getvalue(), code)
 
 class Test_Resave(unittest.TestCase):
 	def test_resave_reaches_binary_fixpoint(self) -> None:

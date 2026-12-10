@@ -5,7 +5,7 @@ from ...Utilities.CodeHandlers.CodeCommand import CodeCommandDefinition, CodeCom
 from ...Utilities.CodeHandlers.CodeType import IntCodeType
 from ...Utilities.CodeHandlers.ParseContext import ParseContext
 from ...Utilities.CodeHandlers.SerializeContext import SerializeContext
-from ...Utilities.CodeHandlers.Formatters import Formatters
+from ...Utilities.CodeHandlers.Formatters import Formatters, ParensCommandFormatter
 from ...Utilities.PyMSError import PyMSError
 from ...Utilities import Struct
 
@@ -36,9 +36,9 @@ Item = StructBlockDefinition('item', 'item', 'Item {0}', (NamedIDType(),), field
 def _parse(code: str) -> list[StructBlock]:
 	return list(parse_struct_blocks(make_parse_context(code, with_block=False), (Item, Part)))
 
-def _serialize(block: StructBlock) -> str:
+def _serialize(block: StructBlock, formatters: Formatters | None = None) -> str:
 	output = io.StringIO()
-	block.serialize(SerializeContext(output, formatters=Formatters(indent='\t')))
+	block.serialize(SerializeContext(output, formatters=formatters or Formatters(indent='\t')))
 	return output.getvalue()
 
 ITEM = '''item 3 {\t# Item 3
@@ -118,6 +118,18 @@ class Test_Parse(unittest.TestCase):
 	def test_unexpected_top_level_token(self) -> None:
 		self.assertParseError('size 1\n', "Unexpected token 'size' (expected 'item' or 'part')", 1)
 
+	def test_header_params_must_be_space_separated(self) -> None:
+		Pair = StructBlockDefinition('pair', 'pair', 'Pair {0} {1}', (ByteType, ByteType))
+		block = next(parse_struct_blocks(make_parse_context('pair\t1 2 {\n}\n', with_block=False), (Pair,)))
+		self.assertEqual(block.header_params, [1, 2])
+		for code, expected in (
+				('pair(1 2 {\n}\n', "Expected a space after 'pair', got '(' instead"),
+				('pair 1,2 {\n}\n', "Expected a space after '1', got ',' instead")):
+			with self.subTest(code=code):
+				with self.assertRaises(PyMSError) as cm:
+					list(parse_struct_blocks(make_parse_context(code, with_block=False), (Pair,)))
+				self.assertIn(expected, str(cm.exception))
+
 	def test_command_used_by_two_fields(self) -> None:
 		with self.assertRaises(PyMSError) as cm:
 			StructBlockDefinition('bad', 'bad', 'Bad', (), fields=(StructField('a', (Red,)), StructField('b', (Red,))))
@@ -128,6 +140,14 @@ class Test_Serialize(unittest.TestCase):
 		part = StructBlock(Part, [2], [CodeCommand(Size, [1])])
 		item = StructBlock(Item, [5], [CodeCommand(Size, [3]), CodeCommand(Red, [])], [part])
 		self.assertEqual(_serialize(item), 'item 5 {\t# Item 5\n\tsize 3\n\tred\n\tpart 2 {\n\t\tsize 1\n\t}\n}\n')
+
+	def test_header_params_are_space_separated_with_any_command_format(self) -> None:
+		formatters = Formatters(command=ParensCommandFormatter(), indent='\t')
+		part = StructBlock(Part, [2], [CodeCommand(Size, [1])])
+		item = StructBlock(Item, [5], [CodeCommand(Size, [3]), CodeCommand(Red, [])], [part])
+		code = _serialize(item, formatters)
+		self.assertEqual(code, 'item 5 {\t# Item 5\n\tsize(3)\n\tred()\n\tpart 2 {\n\t\tsize(1)\n\t}\n}\n')
+		self.assertEqual(_serialize(_parse(code)[0], formatters), code)
 
 class Test_StructSourceCodeParser(unittest.TestCase):
 	def test_other_keywords_are_not_parsed(self) -> None:
