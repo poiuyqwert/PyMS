@@ -155,6 +155,15 @@ class UITestCase(unittest.TestCase):
 		window.focus_force()
 		self.pump(window)
 
+	def scroll(self, widget: UI.Misc, notches: int, pattern: EventPattern = UI.Mouse.Scroll, **kwargs: Any) -> None:
+		# A mouse wheel event of `notches` (negative scrolls towards the end, like Tk's delta).
+		# Tk 9 (and Windows/X11) report 120 per notch, Tk 8.6 on macOS reports lines.
+		delta = notches
+		if tkinter.TkVersion >= 9 or widget.tk.call('tk', 'windowingsystem') != 'aqua':
+			delta *= 120
+		widget.event_generate(pattern(), delta=delta, **kwargs)
+		self.pump(widget)
+
 	def shortcut(self, window: UI.Misc, pattern: EventPattern) -> None:
 		window.event_generate(pattern.event())
 		self.pump(window)

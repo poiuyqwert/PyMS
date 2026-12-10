@@ -48,7 +48,9 @@ class MouseWheel:
 
 	def _bind(self, bind: Callable[..., object], widget: tkinter.Misc | None) -> None:
 		bind(Mouse.Scroll(), lambda event: self._wheel(event, widget))
-		bind(Mouse.TouchpadScroll(), lambda event: self._touchpad(event, widget))
+		# `TouchpadScroll` only exists from Tk 9, binding it on Tk 8.6 is an error
+		if tkinter.TkVersion >= 9:
+			bind(Mouse.TouchpadScroll(), lambda event: self._touchpad(event, widget))
 		if tkinter.TkVersion < 9 and self.root.tk.call('tk', 'windowingsystem') == 'x11':
 			bind(Mouse.Wheel_Up(), lambda event: self._route(event, widget, [(self._axis(event), -3, True)]))
 			bind(Mouse.Wheel_Down(), lambda event: self._route(event, widget, [(self._axis(event), 3, True)]))

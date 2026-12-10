@@ -37,10 +37,9 @@ class Test_PyDAT_scrolling(PyDATTestCase):
 		# The canvas scrolling the view's content
 		return next(child for child in view.winfo_children() if isinstance(child, UI.Canvas))
 
-	def _wheel(self, widget: UI.Misc, delta: int) -> None:
+	def _wheel(self, widget: UI.Misc, notches: int) -> None:
 		self.now += 1
-		widget.event_generate(UI.Mouse.Scroll(), delta=delta)
-		self.pump(widget)
+		self.scroll(widget, notches)
 
 	def _ai_actions(self) -> tuple[PyDAT, AIActionsUnitsTab, UI.ScrollView]:
 		# The force values need the weapons DAT, which these tests don't load; the text is filled in directly instead
@@ -60,7 +59,7 @@ class Test_PyDAT_scrolling(PyDATTestCase):
 
 	def test_wheel_over_force_values_scrolls_only_the_text(self) -> None:
 		_, ai_tab, scroll_view = self._ai_actions()
-		self._wheel(ai_tab.force_value_text, -120)
+		self._wheel(ai_tab.force_value_text, -1)
 		self.assertGreater(ai_tab.force_value_text.yview()[0], 0)
 		self.assertEqual(self._canvas(scroll_view).yview()[0], 0)
 
@@ -68,7 +67,7 @@ class Test_PyDAT_scrolling(PyDATTestCase):
 		_, ai_tab, scroll_view = self._ai_actions()
 		ai_tab.force_value_text.yview_moveto(1)
 		self.pump(ai_tab)
-		self._wheel(ai_tab.force_value_text, -120)
+		self._wheel(ai_tab.force_value_text, -1)
 		self.assertGreater(self._canvas(scroll_view).yview()[0], 0)
 
 	def test_tab_shown_again_still_scrolls(self) -> None:
@@ -76,6 +75,6 @@ class Test_PyDAT_scrolling(PyDATTestCase):
 		self._units_subtab(gui, 'Basic')
 		self._units_subtab(gui, 'AI Actions')
 		label_frame = scroll_view.content_view.winfo_children()[0]
-		self._wheel(label_frame, -120)
+		self._wheel(label_frame, -1)
 		self.assertGreater(self._canvas(scroll_view).yview()[0], 0)
 		self.assertEqual(ai_tab.force_value_text.yview()[0], 0)

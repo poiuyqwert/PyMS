@@ -20,14 +20,12 @@ class Test_PyTILE_scrolling(PyTILETestCase):
 	def test_wheel_over_group_settings_leaves_the_palette_alone(self) -> None:
 		gui = self._open()
 		self.assertLess(self._canvas(gui.flow_view).yview()[1], 1)
-		gui.flow_view.subviews[0].event_generate(UI.Mouse.Scroll(), delta=-120)
-		self.pump(gui)
+		self.scroll(gui.flow_view.subviews[0], -1)
 		self.assertGreater(self._canvas(gui.flow_view).yview()[0], 0)
 		self.assertEqual(gui.palette.canvas.yview()[0], 0)
 
 	def test_wheel_over_palette_leaves_the_group_settings_alone(self) -> None:
 		gui = self._open()
-		gui.palette.canvas.event_generate(UI.Mouse.Scroll(), delta=-120)
-		self.pump(gui)
+		self.scroll(gui.palette.canvas, -1)
 		self.assertGreater(gui.palette.canvas.yview()[0], 0)
 		self.assertEqual(self._canvas(gui.flow_view).yview()[0], 0)
